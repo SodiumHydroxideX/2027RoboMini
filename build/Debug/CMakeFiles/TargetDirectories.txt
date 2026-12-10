@@ -1,0 +1,7 @@
+C:/Users/NaOH/Desktop/STM32/STM32Projects/2027RoboMini/build/Debug/CMakeFiles/2027RoboMini.dir
+C:/Users/NaOH/Desktop/STM32/STM32Projects/2027RoboMini/build/Debug/CMakeFiles/edit_cache.dir
+C:/Users/NaOH/Desktop/STM32/STM32Projects/2027RoboMini/build/Debug/CMakeFiles/rebuild_cache.dir
+C:/Users/NaOH/Desktop/STM32/STM32Projects/2027RoboMini/build/Debug/cmake/stm32cubemx/CMakeFiles/STM32_Drivers.dir
+C:/Users/NaOH/Desktop/STM32/STM32Projects/2027RoboMini/build/Debug/cmake/stm32cubemx/CMakeFiles/FreeRTOS.dir
+C:/Users/NaOH/Desktop/STM32/STM32Projects/2027RoboMini/build/Debug/cmake/stm32cubemx/CMakeFiles/edit_cache.dir
+C:/Users/NaOH/Desktop/STM32/STM32Projects/2027RoboMini/build/Debug/cmake/stm32cubemx/CMakeFiles/rebuild_cache.dir

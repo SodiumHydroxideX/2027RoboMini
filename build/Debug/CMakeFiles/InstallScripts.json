@@ -1,0 +1,8 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/Users/NaOH/Desktop/STM32/STM32Projects/2027RoboMini/build/Debug/cmake_install.cmake",
+		"C:/Users/NaOH/Desktop/STM32/STM32Projects/2027RoboMini/build/Debug/cmake/stm32cubemx/cmake_install.cmake"
+	],
+	"Parallel" : false
+}
