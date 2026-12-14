@@ -28,6 +28,8 @@
 /* USER CODE BEGIN Includes */
 #include "CY-Z.h"
 #include "cmd.h"
+#include "chassis.h"
+#include "oled.h"
 
 /* USER CODE END Includes */
 
@@ -48,6 +50,7 @@
 
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN Variables */
+static GyroSample latest_gyro;
 
 /* USER CODE END Variables */
 /* Definitions for defaultTask */
@@ -61,7 +64,11 @@ const osThreadAttr_t defaultTask_attributes = {
 osThreadId_t UartCMDTaskHandle;
 const osThreadAttr_t UartCMDTask_attributes = {
 	.name = "UartCMDTask",
+#ifdef ROBOMINI_OTA
+	.stack_size = 1024 * 4,
+#else
 	.stack_size = 256 * 4,
+#endif
 	.priority = (osPriority_t)osPriorityLow,
 };
 /* Definitions for GyroTask */
@@ -139,11 +146,19 @@ void MX_FREERTOS_Init(void)
 void StartDefaultTask(void *argument)
 {
 	/* USER CODE BEGIN StartDefaultTask */
-	/* Infinite loop */
+	HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_5);
+	uint32_t last_blink = osKernelGetTickCount();
+	Oled_Init();
 	for (;;)
 	{
-		HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_5);
-		osDelay(1000);
+		uint32_t now = osKernelGetTickCount();
+		if (now - last_blink >= 1000U)
+		{
+			last_blink = now;
+			HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_5);
+		}
+		Oled_Update();
+		osDelay(50);
 	}
 	/* USER CODE END StartDefaultTask */
 }
@@ -158,11 +173,17 @@ void StartDefaultTask(void *argument)
 void StartUartCMDTask(void *argument)
 {
 	/* USER CODE BEGIN StartUartCMDTask */
-	/* Infinite loop */
+	/* One owner for commands, controller and PWM. Keep OLED transfers below it. */
+	vTaskPrioritySet(NULL, osPriorityAboveNormal);
+	TickType_t wake = xTaskGetTickCount();
 	for (;;)
 	{
+		taskENTER_CRITICAL();
+		GyroSample sample = latest_gyro;
+		taskEXIT_CRITICAL();
+		Chassis_Poll(sample);
 		UART_DMA_ProcessData();
-		osDelay(1);
+		vTaskDelayUntil(&wake, pdMS_TO_TICKS(1));
 	}
 	/* USER CODE END StartUartCMDTask */
 }
@@ -177,7 +198,8 @@ void StartUartCMDTask(void *argument)
 void StartGyroTask(void *argument)
 {
 	/* USER CODE BEGIN StartGyroTask */
-	uint32_t last_report = 0U;
+	uint16_t sequence = 0;
+	bool received = false;
 
 	/* Infinite loop */
 	for (;;)
@@ -185,23 +207,16 @@ void StartGyroTask(void *argument)
 		/* 循环 DMA 靠轮询推进读指针，必须高频调用。
 		 * 256 字节缓冲在 100 Hz x 16 字节下约 160 ms 就被覆盖一圈。 */
 		CYZ_UART_DMA_Process();
-
-		if ((osKernelGetTickCount() - last_report) >= 1000U)
+		if (CYZ_HasTelemetry() && (!received || CYZ_GetSequence() != sequence))
 		{
-			last_report = osKernelGetTickCount();
-
-			if (CYZ_HasTelemetry())
-			{
-				char msg[64];
-				char angle_buf[16];
-				char gyro_buf[16];
-
-				/* newlib-nano 未链接 _printf_float，%f 不会输出，改用库自带的 ftoa */
-				ftoa(CYZ_GetAngleDeg(), angle_buf, sizeof(angle_buf), 2);
-				ftoa(CYZ_GetGyroDps(), gyro_buf, sizeof(gyro_buf), 2);
-				snprintf(msg, sizeof(msg), "Angle:%s dps:%s\r\n", angle_buf, gyro_buf);
-				UART_DMA_QueueString(msg);
-			}
+			sequence = CYZ_GetSequence();
+			received = true;
+			float angle = CYZ_GetAngleDeg(), rate = CYZ_GetGyroDps();
+			/* Reject non-finite or out-of-range samples before heading control. */
+			bool valid = angle >= -10000000 && angle <= 10000000 && rate >= -10000 && rate <= 10000;
+			taskENTER_CRITICAL();
+			latest_gyro = (GyroSample){HAL_GetTick(), angle, rate, valid};
+			taskEXIT_CRITICAL();
 		}
 
 		osDelay(2);

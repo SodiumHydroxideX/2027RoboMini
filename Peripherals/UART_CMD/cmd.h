@@ -59,18 +59,25 @@ extern bool display_rpm;
 #define UART_DMA_HANDLE huart2
 
 /* Buffer sizes */
-#define UART_RX_BUFFER_SIZE 256
 #define UART_TX_BUFFER_SIZE 256
+#ifdef ROBOMINI_OTA
+#define UART_RX_BUFFER_SIZE 2048
+#define UART_CMD_BUFFER_SIZE 816
+#define UART_TX_QUEUE_SIZE 12
+#else
+#define UART_RX_BUFFER_SIZE 256
 #define UART_CMD_BUFFER_SIZE 64
+#define UART_TX_QUEUE_SIZE 8
+#endif
 #define UART_MAX_PARAMS 8
 #define UART_MAX_COMMANDS 16
 
 /* Command termination characters */
 #define UART_CMD_TERMINATOR_CR 0x0D
 #define UART_CMD_TERMINATOR_LF 0x0A
+#define UART_CMD_TERMINATOR_TEXT ';' /* For web clients that send no newline. */
 #define UART_CMD_TERMINATOR_NULL 0x00
 
-#define UART_TX_QUEUE_SIZE 8	    /* 发送队列深度 */
 #define UART_TX_MAX_PACKET_SIZE 128 /* 最大单包大小 */
 
 /* Command structure */
@@ -96,7 +103,7 @@ typedef struct
 	uint8_t cmd_buffer[UART_CMD_BUFFER_SIZE];
 	uint16_t rx_index;
 	uint16_t cmd_index;
-	uint8_t cmd_ready;
+	uint8_t discard_line;
 	UART_CommandTypeDef commands[UART_MAX_COMMANDS];
 	uint8_t cmd_count;
 	uint8_t tx_busy;
@@ -120,16 +127,5 @@ void UART_DMA_ProcessTxQueue(void);
 uint8_t UART_DMA_GetQueueStatus(void);
 
 void System_Init(void);
-
-/**
- * @brief  Lightweight float-to-string (NO malloc, NO printf_float needed)
- * @param  value: float value to convert
- * @param  buf: output buffer (caller-provided, stack-safe)
- * @param  bufsize: size of output buffer (>= decimals + 4 recommended)
- * @param  decimals: decimal places
- * @return pointer to buf
- */
-char *ftoa(float value, char *buf, int bufsize, int decimals);
-
 
 #endif /* __UART_DMA_H__ */

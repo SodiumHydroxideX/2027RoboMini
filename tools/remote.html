@@ -1,0 +1,1129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RoboMini 无线遥控</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #19243a; background: #f1f3f8; font: 16px/1.5 system-ui, "Microsoft YaHei", sans-serif; }
+    main { max-width: 1240px; margin: 0 auto; padding: clamp(12px, 2vw, 26px); }
+    h1 { margin: 0 0 14px; font-size: clamp(22px, 3vw, 28px); }
+    h2 { margin: 0; font-size: 18px; }
+    p { margin: 0; }
+    .connection, section { background: white; border: 1px solid #dbe1ec; border-radius: 14px; padding: 20px; }
+    .connection label, .duty { display: block; font-weight: 650; }
+    .row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .connection { padding: 12px 18px; }
+    #address { flex: 1 1 230px; min-width: 0; padding: 9px 12px; }
+    input, button, select { font: inherit; }
+    input:not([type=range]), button, select { border: 1px solid #bdc8dc; border-radius: 8px; }
+    select, input[type=number] { color: inherit; background: white; padding: 6px; min-width: 0; }
+    button { padding: 8px 13px; background: #f6f8fc; color: #19243a; cursor: pointer; }
+    button:hover:not(:disabled) { background: #dce5ff; }
+    button:disabled { cursor: default; opacity: .5; }
+    :focus-visible { outline: 3px solid #3965d8; outline-offset: 3px; }
+    #connect, #save-pid { background: #244bad; color: #fff; border-color: #244bad; }
+    #connect:hover, #save-pid:hover:not(:disabled) { background: #193987; }
+    #storage { font-size: 14px; color: #775214; }
+    #storage[data-state=saved] { color: #08714e; }
+    .save-row { margin: 12px 0 8px; }
+    #save-pid { font-size: 14px; padding: 7px 12px; }
+    #status { color: #4d5970; }
+    #status[data-ready="true"] { color: #08714e; }
+    #upgrade { color: #244bad; border-color: #afc2ed; background: #eff4ff; font-weight: 600; }
+    #upgrade:hover { background: #dce5ff; }
+    dialog { width: min(470px, 94vw); padding: 24px; border: 0; border-radius: 16px;
+      color: inherit; box-shadow: 0 16px 64px #101d3833; }
+    dialog::backdrop { background: #0e193a70; }
+    dialog h2 { font-size: 21px; }
+    #ota-device { margin: 14px 0; background: #eff4ff; padding: 12px 14px; border-radius: 10px; }
+    #ota-ip { font-size: 14px; color: #4d5970; font-variant-numeric: tabular-nums; }
+    #ota-check { display: flex; align-items: flex-start; gap: 9px; margin: 18px 0 6px; cursor: pointer; }
+    #motors-off { width: 18px; height: 18px; margin: 3px 0; flex: none; accent-color: #244bad; }
+    .actions { justify-content: flex-end; margin-top: 20px; }
+    #ota-start { background: #244bad; color: white; border-color: #244bad; }
+    #ota-start:hover:not(:disabled) { background: #193987; }
+    #ota-result { font-weight: 600; margin-top: 16px; }
+    #ota-result[data-phase=done] { color: #08714e; }
+    #ota-result[data-phase=error], #ota-warning { color: #a22133; }
+    #ota-warning { margin-top: 12px; }
+    progress { width: 100%; height: 12px; accent-color: #244bad; }
+    #ota-progress { margin-top: 18px; }
+    #ota-percent { font-variant-numeric: tabular-nums; }
+    .panels { display: grid; grid-template-columns: minmax(315px, 2fr) minmax(490px, 3fr); gap: 14px; margin-top: 14px; }
+    .stack { display: grid; gap: 14px; align-content: start; min-width: 0; }
+    section { min-width: 0; padding: 16px; }
+    .spread { justify-content: space-between; }
+    #mode { max-width: 100%; }
+    #speed { width: 102px; }
+    #speed-box { margin-top: 12px; }
+    #log { max-height: 132px; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+    th, td { padding: 5px 3px; border-bottom: 1px solid #e5eaf3; }
+    th { color: #4d5970; font-weight: 500; }
+    :is(td,th):first-child { text-align: left; }
+    #gains :is(td,th) { text-align: center; }
+    #gains input { width: 100%; min-width: 62px; max-width: 112px; }
+    #gains :is(button,select), #read-pid { padding: 5px 8px; white-space: nowrap; }
+    #gains td:first-child { white-space: nowrap; }
+    #gains tr.dirty { background: #fff7e4; }
+    .scroll { overflow-x: auto; margin: 10px 0; }
+    #gyro { color: #4d5970; font-size: 14px; }
+    #gyro[data-ok=true] { color: #08714e; }
+    #notice { margin-top: 6px; color: #244bad; font-size: 14px; }
+    #notice[data-error=true] { color: #ac263b; }
+    .chart-head { margin: 12px 0 8px; font-size: 14px; }
+    #trace { display: block; width: 100%; background: #f5f8fc; border-radius: 8px; }
+    #trace polyline { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+    #trace text { font: 12px Consolas, monospace; fill: #4d5970; }
+    .blue { color: #244bad; }
+    .green { color: #008369; }
+    [hidden] { display: none !important; }
+    .duty { margin-top: 15px; }
+    #duty { width: 100%; accent-color: #244bad; }
+    #limit-box { margin-top: 14px; padding: 10px 12px; border-radius: 9px; background: #f1f5fd; }
+    #limit-box label { font-weight: 600; }
+    #pwm-limit { width: 76px; text-align: right; }
+    #limit-apply { margin-left: auto; padding: 6px 12px; color: #244bad; background: white; border-color: #afc2ed; }
+    #limit-apply:hover:not(:disabled) { background: #dce5ff; }
+    #limit-status { margin-top: 5px; }
+    #limit-warning { color: #994116; margin-top: 4px; }
+    .pad { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 7px; margin: 14px 0; }
+    .pad button { grid-column: span 2; min-height: 60px; padding: 5px 2px; touch-action: none; user-select: none; }
+    .pad [data-drive="left"], .pad [data-drive="right"] { grid-column: span 3; background: #eef2ff; }
+    .pad button[data-active="true"] { background: #244bad; color: white; }
+    #stop { color: #a22133; background: #fff0f2; border-color: #e5acb4; }
+    small, .hint { color: #4d5970; }
+    .pad small { display: block; }
+    .pad [data-active="true"] small { color: inherit; }
+    .hint { font-size: .875rem; }
+    #log { height: 248px; padding: 13px; margin: 12px 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #dce6fc; background: #172139; border-radius: 8px; font: 13px/1.65 Consolas, monospace; }
+    @media (max-width: 875px) { .panels { grid-template-columns: minmax(0,1fr); } }
+    @media (max-width: 520px) {
+      section { padding: 12px; }
+      #gains input { min-width: 56px; padding: 5px 2px; appearance: textfield; }
+      #gains input::-webkit-inner-spin-button { appearance: none; }
+      #gains :is(button, select) { padding: 5px 2px; }
+      #gains :is(th, td) { font-size: 13px; padding-inline: 2px; white-space: nowrap; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>RoboMini 全向遥控</h1>
+  <form class="connection" id="bridge">
+    <div class="row">
+      <label for="address">ESP-01S 地址</label>
+      <input id="address" type="text" list="esp-addresses" value="172.20.10.4" autocomplete="off" spellcheck="false" required>
+      <datalist id="esp-addresses">
+        <option value="172.20.10.4">手机热点</option>
+        <option value="192.168.4.1">直连 ESP-01S</option>
+      </datalist>
+      <button id="connect">连接</button>
+      <button type="button" id="probe" disabled>检测固件</button>
+      <button type="button" id="upgrade" aria-haspopup="dialog">无线升级</button>
+      <p id="status" role="status">未连接</p>
+    </div>
+  </form>
+  <dialog id="ota-dialog" aria-labelledby="ota-title">
+    <h2 id="ota-title">无线升级</h2>
+    <div id="ota-device">
+      <div class="row spread"><strong>全向麦轮正式版</strong><span id="ota-ip"></span></div>
+      <p id="ota-version" class="hint"></p>
+    </div>
+    <div id="ota-prepare">
+      <p class="hint">将编译本机项目并更新 STM32。网页会暂停遥控，升级后自动重连。已保存的 PID 参数会保留。</p>
+      <p id="ota-warning" class="hint" hidden></p>
+      <label id="ota-check"><input type="checkbox" id="motors-off" autocomplete="off">
+        <span>已断开两块驱动板的 12 V，主控和 ESP 保持供电</span>
+      </label>
+    </div>
+    <div id="ota-progress" hidden>
+      <div class="row spread hint"><span id="ota-stage"></span><strong id="ota-percent"></strong></div>
+      <progress id="ota-bar" max="100" value="0" aria-label="升级进度"></progress>
+      <p id="ota-detail" class="hint"></p>
+    </div>
+    <p id="ota-result" role="status" hidden></p>
+    <div class="actions row">
+      <button id="ota-close">取消</button>
+      <button id="ota-start" disabled>开始升级</button>
+    </div>
+  </dialog>
+  <div class="panels">
+    <div class="stack">
+    <section aria-labelledby="drive-heading">
+      <div class="row spread">
+        <h2 id="drive-heading">方向控制</h2>
+        <select id="mode" aria-label="控制模式" disabled>
+          <option value="open">开环 PWM</option>
+          <option value="speed">四轮速度 PID</option>
+          <option value="hold">四轮速度 + 航向保持</option>
+          <option value="lf">单轮 PID · 左前</option>
+          <option value="rf">单轮 PID · 右前</option>
+          <option value="lr">单轮 PID · 左后</option>
+          <option value="rr">单轮 PID · 右后</option>
+        </select>
+      </div>
+      <div id="limit-box">
+        <div class="row">
+          <label for="pwm-limit">PWM 最大占空比</label>
+          <input id="pwm-limit" type="number" min="1" max="100" step="1" value="25" required disabled>
+          <span>%</span>
+          <button id="limit-apply" disabled>应用上限</button>
+        </div>
+        <p class="hint" id="limit-status" role="status">连接后读取主控上限</p>
+        <p class="hint" id="limit-warning" hidden>高于 25% 时，PID 起步可能直接达到上限。请确认电机和驱动板额定值。</p>
+      </div>
+      <div id="pwm-box">
+        <label class="duty" for="duty">开环占空比 <output id="duty-value" for="duty">15%</output></label>
+        <input id="duty" type="range" min="1" max="25" value="15">
+      </div>
+      <div id="speed-box" hidden>
+        <label>基础轮速 <input id="speed" type="number" required min="1" max="20000" placeholder="1–20000"> 计数/秒</label>
+        <p class="hint" id="mode-hint"></p>
+      </div>
+      <div class="pad">
+        <button type="button" data-drive="nw" disabled>↖ 左前<small>W + Q</small></button>
+        <button type="button" data-drive="forward" disabled>↑ 前进<small>W</small></button>
+        <button type="button" data-drive="ne" disabled>↗ 右前<small>W + E</small></button>
+        <button type="button" data-drive="west" disabled>← 左移<small>Q</small></button>
+        <button type="button" id="stop" disabled>停车<small>空格</small></button>
+        <button type="button" data-drive="east" disabled>右移 →<small>E</small></button>
+        <button type="button" data-drive="sw" disabled>↙ 左后<small>S + Q</small></button>
+        <button type="button" data-drive="back" disabled>↓ 后退<small>S</small></button>
+        <button type="button" data-drive="se" disabled>↘ 右后<small>S + E</small></button>
+        <button type="button" data-drive="left" disabled>↶ 左转<small>← / A</small></button>
+        <button type="button" data-drive="right" disabled>↷ 右转<small>→ / D</small></button>
+      </div>
+      <p class="hint" id="motion-status">按住方向键或按钮移动，松开即停。</p>
+      <p class="hint" id="mix-hint">连接后自动检测全向控制支持。</p>
+    </section>
+    <section aria-labelledby="log-heading">
+      <h2 id="log-heading">串口回报</h2>
+      <pre id="log" tabindex="0" aria-label="串口回报">等待连接…</pre>
+      <div class="row">
+        <button type="button" id="encoders" disabled>读取编码器</button>
+        <button type="button" id="clear">清空</button>
+      </div>
+    </section>
+    </div>
+    <div class="stack">
+      <section id="j4-panel" hidden aria-labelledby="j4-heading">
+        <h2 id="j4-heading">左后轮测试 · J4</h2>
+        <p id="j4-state" role="status" class="hint"></p>
+        <div class="scroll">
+          <table aria-label="左后轮最近两种方向的读数">
+            <thead><tr><th>按键</th><th>目标</th><th>输出锁存</th><th>PC0 读回</th><th>PWM</th><th>计数变化</th></tr></thead>
+            <tbody id="j4-rows"></tbody>
+          </table>
+        </div>
+        <p class="hint">架空后按 W，松开等停稳，再按 S。以轮缘顶部朝车头为正，W 计数变化应为正，S 应为负。</p>
+        <p class="hint">表中保留每次运行的最近读数。PC0 只反映主控引脚，驱动板输入需另外核对。</p>
+      </section>
+      <section id="monitor-panel" aria-labelledby="monitor-heading">
+        <div class="row spread">
+          <h2 id="monitor-heading">实时反馈</h2>
+          <span id="gyro">CY-Z 等待数据</span>
+        </div>
+        <table aria-label="四轮实时数据">
+          <thead><tr><th>轮位</th><th>目标</th><th>实测</th><th>PWM</th></tr></thead>
+          <tbody id="feedback"></tbody>
+        </table>
+        <div class="row spread chart-head">
+          <select id="channel" aria-label="曲线通道"></select>
+          <span><span class="blue">━ 目标</span>　<span class="green">━ 实测</span></span>
+          <span class="hint" id="units">计数/秒 · 近 10 秒</span>
+        </div>
+        <svg id="trace" height="208" role="img" aria-label="目标与实测曲线">
+          <g id="trace-axis" text-anchor="end"></g>
+          <polyline id="reference" stroke="#244bad"/><polyline id="measured" stroke="#008369"/>
+        </svg>
+      </section>
+      <section id="pid-panel" aria-labelledby="pid-heading">
+        <div class="row spread">
+          <h2 id="pid-heading">无线 PID 调参</h2>
+          <button id="read-pid" disabled>读取板上参数</button>
+        </div>
+        <div class="scroll">
+          <table id="gains" aria-label="PID 参数">
+            <thead><tr><th>控制环</th><th>Kp</th><th>Ki</th><th>Kd</th><th>反馈方向</th><th></th></tr></thead>
+            <tbody id="loops"></tbody>
+          </table>
+        </div>
+        <div class="row spread save-row">
+          <span id="storage" role="status">等待主控</span>
+          <button id="save-pid" type="button" disabled>断电保存五组参数</button>
+        </div>
+        <p class="hint">停车后逐行写入试用，确认效果后再保存到主控 Flash。</p>
+        <p id="notice" role="status">连接后自动读取参数。</p>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+  const get = id => document.getElementById(id);
+  const buttons = [...document.querySelectorAll('[data-drive]')];
+  const directions = { ArrowUp: 'forward', KeyW: 'forward', ArrowDown: 'back', KeyS: 'back',
+    ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyQ: 'west', KeyE: 'east' };
+  const vectors = { forward: [1,0,0], back: [-1,0,0], left: [0,0,1], right: [0,0,-1],
+    west: [0,-1,0], east: [0,1,0], nw: [1,-1,0], ne: [1,1,0], sw: [-1,-1,0], se: [-1,1,0] };
+  const legacy = ['forward', 'back', 'left', 'right'];
+  const held = new Set();
+  let omni = false, canSave = false, j4 = false, canKeep = false;
+  let adjustable = false, appliedLimit = null, limitTimer = null;
+  let liveSent = null, liveReceived = null;
+  const staleMessage = '轮速数据超时，检查 Wi-Fi 和主控。';
+  const decoder = new TextDecoder();
+  const ping = '{"cmd":"client_ping"}';
+  let socket, ready = false, helpTimer, heartbeat, lastPong;
+  let line = '', active = null, pendingSince = null;
+  let readingHelp = false, helpHeader = false;
+  let bridgeUrl = null, reconnectTimer;
+  let upgrading = false, firmware = '', otaIP = '';
+  const dialog = get('ota-dialog');
+  get('address').value = localStorage.getItem('robomini-ip') || get('address').value;
+  const loops = { lf: '左前', rf: '右前', lr: '左后', rr: '右后', yaw: '航向' };
+  const wireOrder = ['lf', 'lr', 'rf', 'rr'];
+  const mode = get('mode');
+  const gains = new Map();
+  let pidReady = false, pending = null, readTimer, lastWheels = 0, lastYaw = 0, gyroOK = false;
+  let historyPoints = [];
+  const errors = {
+    flash: 'Flash 写入或校验失败，请重新读取板上参数。', motion: '运动指令无效',
+    gyro: '陀螺仪数据无效或超时', wheel_gain: '请先写入所选轮子的 Kp', yaw_gain: '请先写入航向 Kp',
+    encoder: '编码器无反馈，请检查供电及接线', polarity: '轮速反馈反向，请检查方向',
+    timing: '控制周期超时', stop_first: '请先按停车', speed: '目标轮速超出范围', gain: '增益或方向无效'
+  };
+  for (const [key, label] of Object.entries(loops)) {
+    const row = get('loops').insertRow();
+    row.id = 'loop-' + key;
+    row.insertCell().textContent = label;
+    for (const name of ['Kp', 'Ki', 'Kd']) {
+      row.insertCell().innerHTML = `<input type="number" aria-label="${label} ${name}" min="0" max="1000" step="0.0001" required disabled placeholder="—">`;
+    }
+    row.insertCell().innerHTML = `<select aria-label="${label}反馈方向" disabled><option value="1">正向</option><option value="-1">反向</option></select>`;
+    row.insertCell().innerHTML = `<button aria-label="写入${label}" disabled>写入</button>`;
+    row.oninput = () => {
+      row.classList.add('dirty');
+      get('save-pid').disabled = true;
+      notice('黄色行尚未写入，请先逐行写入，再断电保存。');
+    };
+    row.querySelector('button').onclick = () => writeGains(key);
+    get('channel').add(new Option(key === 'yaw' ? '航向偏差' : label + '轮速', key));
+    if (key !== 'yaw') {
+      const live = get('feedback').insertRow();
+      live.id = 'live-' + key;
+      live.innerHTML = `<td>${label} ${key.toUpperCase()}</td><td>—</td><td>—</td><td>—</td>`;
+    }
+  }
+
+  function notice(message, error = false) {
+    get('notice').textContent = message;
+    get('notice').dataset.error = error;
+  }
+
+  function storage(state) {
+    get('storage').dataset.state = state;
+    get('storage').textContent = ({
+      empty: '尚无有效存档', dirty: '已在主控试用，尚未保存', saved: '与 Flash 存档一致',
+      old: '当前固件不支持保存', busy: '正在写入，请勿断电', unknown: '保存状态待确认'
+    })[state] || '等待主控';
+  }
+
+  function limitLocked() {
+    return adjustable && (limitTimer !== null || appliedLimit === null);
+  }
+
+  function limitControls() {
+    const input = get('pwm-limit');
+    const busy = !ready || !adjustable || !!active || !!pending || limitTimer !== null;
+    input.disabled = busy || appliedLimit === null;
+    get('limit-apply').disabled = busy || input.valueAsNumber === appliedLimit;
+    get('limit-apply').textContent = adjustable && appliedLimit === null ? '重读上限' : '应用上限';
+    get('limit-warning').hidden = !adjustable || !(input.valueAsNumber > 25 || appliedLimit > 25);
+  }
+
+  function requestLimit(value = null, retry = true) {
+    if (!ready || !adjustable || active || limitTimer !== null) return;
+    get('limit-status').textContent = value === null ? '正在读取主控上限…' : '等待主控确认…';
+    limitTimer = setTimeout(() => {
+      limitTimer = appliedLimit = null;
+      if (retry) return requestLimit(null, false);
+      get('limit-status').textContent = '未收到主控上限，暂停运动。请点重读上限。';
+      controls();
+    }, 1800);
+    controls();
+    send('drive limit' + (value === null ? '' : ' ' + value) + ';\r\n');
+  }
+
+  get('pwm-limit').oninput = limitControls;
+  get('limit-apply').onclick = () => {
+    const input = get('pwm-limit');
+    if (appliedLimit === null) return requestLimit();
+    if (!input.disabled && input.reportValidity()) requestLimit(input.valueAsNumber);
+  };
+
+  function controls() {
+    limitControls();
+    const locked = !pidReady || !!pending || !!active || limitLocked();
+    get('duty').disabled = !!active || limitLocked();
+    get('read-pid').disabled = locked;
+    get('save-pid').disabled = locked || !canSave || gains.size !== 5 ||
+      !!get('loops').querySelector('.dirty') || !['dirty','empty'].includes(get('storage').dataset.state);
+    mode.disabled = locked || gains.size !== 5;
+    get('speed').disabled = locked;
+    for (const key of Object.keys(loops)) {
+      for (const field of get('loop-' + key).querySelectorAll('input,select,button')) {
+        field.disabled = locked || !gains.has(key);
+      }
+    }
+    const single = j4 || wireOrder.includes(mode.value);
+    for (const button of buttons) {
+      const dir = button.dataset.drive;
+      button.disabled = !ready || !!pending || limitLocked() || (!omni && !legacy.includes(dir)) ||
+        (single && dir !== 'forward' && dir !== 'back');
+    }
+    get('j4-panel').hidden = !j4;
+    get('monitor-panel').hidden = get('pid-panel').hidden = j4;
+    mode.hidden = j4;
+    get('drive-heading').textContent = j4 ? '左后轮 · 单轮点动' : '方向控制';
+    get('pwm-box').hidden = mode.value !== 'open';
+    get('speed-box').hidden = mode.value === 'open';
+    get('mode-hint').textContent = single ? '只驱动选中轮，支持前进和后退。' :
+      mode.value === 'hold' ? '平移时锁定起步航向，转弯时只控轮速。' : '四轮独立调速，共用上方 PWM 上限。';
+    get('mix-hint').textContent = !ready ? '连接后自动检测全向控制支持。' :
+      j4 ? '仅 J4 输出，最长 2 秒，松开即停。再次测试前请松键。' :
+      !omni ? '旧版固件仅支持前后和旋转。' : single ? '单轮模式已禁用横移和旋转。' : '可组合平移和旋转，例如 W + A 向前左转。';
+  }
+
+  function resetPid() {
+    pidReady = gyroOK = false;
+    omni = canSave = j4 = canKeep = false;
+    liveSent = liveReceived = null;
+    clearTimeout(limitTimer);
+    limitTimer = appliedLimit = null;
+    adjustable = false;
+    get('pwm-limit').value = get('duty').max = 25;
+    get('duty-value').textContent = get('duty').value + '%';
+    get('limit-status').textContent = '连接后读取主控上限';
+    storage('');
+    lastWheels = lastYaw = 0;
+    clearTimeout(readTimer);
+    pending = null;
+    gains.clear();
+    mode.value = 'open';
+    historyPoints = [];
+    for (const row of get('loops').rows) {
+      row.classList.remove('dirty');
+      for (const field of row.querySelectorAll('input')) field.value = '';
+    }
+    clearLive();
+    notice('连接后自动读取参数。');
+    controls();
+  }
+
+  function transaction(request, command) {
+    pending = request;
+    controls();
+    readTimer = setTimeout(() => {
+      if (pending?.save) storage('unknown');
+      pending = null;
+      notice('未收到完整回读，请重新读取板上参数。', true);
+      controls();
+    }, request.save ? 6000 : 1800);
+    send(command + ';\r\n');
+  }
+
+  function readGains() {
+    if (active || pending || !pidReady) return;
+    gains.clear();
+    storage(canSave ? 'unknown' : 'old');
+    notice('正在读取 STM32 参数…');
+    transaction({ read: true }, 'pid get');
+  }
+
+  function writeGains(key) {
+    if (active || pending || !pidReady) return;
+    const row = get('loop-' + key);
+    const inputs = [...row.querySelectorAll('input')];
+    if (!inputs.every(field => field.reportValidity())) return;
+    const values = inputs.map(field => Math.round(field.valueAsNumber * 10000));
+    values.push(Number(row.querySelector('select').value));
+    notice('正在等待主控确认…');
+    gains.delete(key);
+    if (canSave) storage('unknown');
+    transaction({ key, values }, 'pid set ' + key + ' ' + values.join(' '));
+  }
+
+  function showGains(key, values) {
+    if (!pending || (!pending.read && pending.key !== key)) return;
+    const row = get('loop-' + key);
+    gains.set(key, values);
+    row.querySelectorAll('input').forEach((field, i) => field.value = values[i] / 10000);
+    row.querySelector('select').value = values[3];
+    row.classList.remove('dirty');
+    if (pending.read && gains.size < 5) return;
+    clearTimeout(readTimer);
+    if (pending.read) notice('已读取五组参数。黄色标记表示有未写入的修改。');
+    else if (pending.values.join() === values.join()) notice(loops[key] + '参数已写入，主控回读一致。');
+    else notice('回读与写入值不符，已显示主控返回值。', true);
+    pending = null;
+    controls();
+  }
+
+  function plot() {
+    const key = get('channel').value;
+    const yaw = key === 'yaw';
+    const points = historyPoints.filter(p => p[key]);
+    const values = points.flatMap(p => p[key]);
+    const limit = Math.max(1, ...values.map(Math.abs));
+    let low = yaw ? -limit : Math.floor(Math.min(0, ...values) / 100) * 100;
+    let high = yaw ? limit : Math.ceil(Math.max(0, ...values) / 100) * 100;
+    if (low === high) high = 1000;
+    const step = yaw ? limit : 100;
+    const rows = Math.round((high - low) / step);
+    const height = yaw ? 106 : Math.min(368, Math.max(208, rows * 17 + 28));
+    const trace = get('trace');
+    const right = trace.clientWidth - 12;
+    const y = value => 14 + (high - value) * (height - 28) / (high - low);
+    trace.setAttribute('height', height);
+    get('units').textContent = (yaw ? '度' : '每格 100 计数/秒') + ' · 近 10 秒';
+
+    // Keep the 100-count grid on both sides of zero. Thin labels on wide ranges.
+    const labelEvery = Math.ceil(16 * rows / (height - 28));
+    const gridEvery = Math.ceil(rows / 400); // bound work even for invalid encoder spikes
+    const grid = [];
+    for (let tick = Math.ceil(low / step / gridEvery) * gridEvery;
+         tick <= high / step; tick += gridEvery) {
+      const value = tick * step;
+      const py = y(value);
+      const label = tick % labelEvery === 0;
+      grid.push(`<path d="M56 ${py}H${right}" stroke="${value === 0 ? '#aebed8' : '#dce3f0'}" stroke-dasharray="4 4"/>`);
+      if (label) grid.push(`<text x="48" y="${py + 4}">${value}</text>`);
+    }
+    get('trace-axis').innerHTML = grid.join('');
+    for (const [i, id] of ['reference', 'measured'].entries()) {
+      get(id).setAttribute('points', points.map(p =>
+        [right - (historyPoints.at(-1).time - p.time) * (right - 56) / 10000, y(p[key][i])].join(',')
+      ).join(' '));
+    }
+  }
+  window.addEventListener('resize', plot);
+  plot();
+
+  function clearLive() {
+    get('gyro').textContent = 'CY-Z 等待数据';
+    get('gyro').dataset.ok = false;
+    for (const row of get('feedback').rows) {
+      for (let i = 1; i <= 3; i++) row.cells[i].textContent = '—';
+    }
+    historyPoints = [];
+    plot();
+  }
+
+  let deviation = 0;
+  function telemetry(text) {
+    if (!pidReady) return false;
+    if (text === 'OK pid saved' && pending?.save) {
+      clearTimeout(readTimer);
+      pending = null;
+      storage('saved');
+      notice('五组 PID 和反馈方向已保存，主控重启自动加载。');
+      controls();
+      return true;
+    }
+    if (canSave && /^STORE (empty|saved|dirty)$/.test(text)) {
+      storage(text.slice(6));
+      controls();
+      return true;
+    }
+    const [type, ...parts] = text.split(/\s+/);
+    const now = performance.now();
+    if (type === 'PID' && parts.length === 5 && Object.hasOwn(loops, parts[0]) &&
+        parts.slice(1).every(v => Number.isInteger(Number(v)))) {
+      showGains(parts[0], parts.slice(1).map(Number));
+      return true;
+    }
+    if (type === 'YAW' && parts.length === 6) {
+      lastYaw = now;
+      gyroOK = parts[0] === '1';
+      deviation = -Number(parts[3]) / 100;
+      get('gyro').dataset.ok = gyroOK;
+      get('gyro').textContent = gyroOK ?
+        `CY-Z  ${(parts[1]/100).toFixed(2)}° · ${(parts[2]/100).toFixed(2)}°/s · 修正 ${parts[4]} 计数/秒` : 'CY-Z 无有效数据';
+      if (parts[5] !== 'ok') notice((errors[parts[5]] || parts[5]) + '，排查后按停车解除。', true);
+      return true;
+    }
+    if (type === 'WHEELS' && parts.length === 12 && parts.every(v => Number.isInteger(Number(v)))) {
+      liveReceived = now;
+      if (get('notice').textContent === staleMessage) notice('轮速数据已恢复。');
+      lastWheels = now;
+      const point = { time: now };
+      if (gyroOK && now - lastYaw < 500) point.yaw = [0, deviation];
+      wireOrder.forEach((key, i) => {
+        const [target, speed, pwm] = parts.slice(i*3, i*3+3).map(Number);
+        point[key] = [target, speed];
+        const cells = get('live-' + key).cells;
+        cells[1].textContent = target;
+        cells[2].textContent = speed;
+        cells[3].textContent = (pwm / 10).toFixed(1) + '%';
+      });
+      historyPoints.push(point);
+      historyPoints = historyPoints.filter(p => now - p.time <= 10000);
+      plot();
+      return true;
+    }
+    if (type === 'ERR' && parts[0] === 'pid') {
+      if (active) stop(false, false, '主控报错 ' + parts[1]);
+      if (pending?.save) storage('unknown');
+      clearTimeout(readTimer);
+      pending = null;
+      controls();
+      notice(errors[parts[1]] || text, true);
+    }
+    return false;
+  }
+
+  get('read-pid').onclick = readGains;
+  get('save-pid').onclick = () => {
+    if (get('save-pid').disabled || !ready) return;
+    storage('busy');
+    notice('正在保存主控当前参数…');
+    transaction({ save: true }, 'pid save');
+  };
+  get('channel').onchange = plot;
+  mode.onchange = () => {
+    stop();
+    if (wireOrder.includes(mode.value)) get('channel').value = mode.value;
+    if (mode.value === 'hold') get('channel').value = 'yaw';
+    controls();
+    plot();
+    mode.blur();
+  };
+  // Limit in-flight telemetry. Never queue polls behind delayed motion replies.
+  function wantsLive(now) {
+    if (!pidReady || pending) return false;
+    if (liveSent === null) return true;
+    const waiting = liveReceived === null || liveReceived < liveSent;
+    return now - liveSent >= (waiting ? 750 : active ? 250 : 400);
+  }
+
+  setInterval(() => {
+    if (!ready || !pidReady || document.hidden) return;
+    const now = performance.now();
+    if (lastWheels && now - lastWheels > 1100) {
+      lastWheels = 0;
+      clearLive();
+      if (active && mode.value !== 'open') stop(false, false, '闭环轮速反馈超时');
+      if (!pending) notice(staleMessage, true);
+    }
+    if (lastYaw && now - lastYaw > 1100) {
+      gyroOK = false;
+      get('gyro').textContent = 'CY-Z 数据超时';
+      get('gyro').dataset.ok = false;
+    }
+    if (active && (canKeep || pendingSince !== null)) return;
+    if (socket?.bufferedAmount === 0 && wantsLive(now) && send('pid live;\r\n')) liveSent = now;
+  }, 100);
+
+
+  function status(message, driveReady = false) {
+    ready = driveReady;
+    get('status').textContent = message;
+    get('status').dataset.ready = driveReady;
+    if (!driveReady) resetPid();
+    else controls();
+    get('stop').disabled = get('encoders').disabled = !driveReady;
+  }
+
+  function log(text) {
+    const element = get('log');
+    element.textContent = (element.textContent + text + '\n').slice(-6500);
+    element.scrollTop = element.scrollHeight;
+  }
+
+  function send(message) {
+    if (socket?.readyState !== WebSocket.OPEN) return false;
+    socket.send(message);
+    return true;
+  }
+
+  function stop(force = false, keepKeys = false, reason = '松开方向键') {
+    if (!keepKeys) held.clear();
+    const wasMoving = active !== null;
+    for (const button of buttons) button.dataset.active = false;
+    active = null;
+    pendingSince = null;
+    controls();
+    get('motion-status').textContent = '按住方向键或按钮移动，松开即停。';
+    const halt = j4 ? 'j4 stop' : 'drive stop';
+    if (ready && (force || wasMoving) && send(halt + ';\r\n')) log(`→ ${halt}（${reason}）`);
+  }
+
+  function sendMotion() {
+    if (!active || !ready) return;
+    const now = performance.now();
+    if (pendingSince !== null && now - pendingSince >= 300) {
+      stop(false, false, '运动确认超时 ≥300 ms');
+      get('motion-status').textContent = '未收到 STM32 的移动确认，已停止刷新。';
+      return;
+    }
+    if (active.sent !== null && now - active.sent < 100) return;
+    if (now - (active.sent ?? active.started) >= 300) {
+      stop(false, false, '发送停顿 ≥300 ms');
+      return;
+    }
+    if (socket.bufferedAmount !== 0) return;
+    const refresh = canKeep && active.confirmed;
+    // Only retry an idempotent keep. Never replay a start if its ACK is lost.
+    if (pendingSince !== null && (!refresh || now - pendingSince < 150 || active.sent > pendingSince)) return;
+    let command = active.command || `${j4 ? 'j4' : 'drive'} ${active.motion} ${get('duty').value}`;
+    if (refresh) {
+      command = 'drive keep';
+      if (pendingSince === null && wantsLive(now)) {
+        liveSent = now;
+        command += ' live';
+      }
+    }
+    if (pendingSince === null) pendingSince = now;
+    if (active.sent === null) log('→ ' + command);
+    active.sent = now;
+    if (!send(command + ';\r\n')) stop(false, false, '连接不可用');
+  }
+
+  function start(vector, input) {
+    if (!ready || document.hidden || pending || limitLocked()) return;
+    const [f, r, z] = vector;
+    const translation = Object.keys(vectors).find(key => vectors[key].join() === [f,r,0].join());
+    const rotation = z > 0 ? 'left' : z < 0 ? 'right' : null;
+    const keys = [translation, rotation].filter(Boolean);
+    if (!keys.length) return stop();
+    const motion = keys.length === 1 && legacy.includes(keys[0]) ? keys[0] :
+      `mix ${f*100} ${r*100} ${z*100}`;
+    if (active?.input === input && active.motion === motion) return;
+    stop(false, input === 'keyboard', '切换方向');
+    if ((!omni && !legacy.includes(motion)) || ((j4 || wireOrder.includes(mode.value)) && (r || z))) return stop();
+    const selected = mode.value;
+    let command = null;
+    if (selected !== 'open') {
+      if (mode.disabled || !lastWheels || performance.now() - lastWheels > 1100)
+        return notice('请先读取参数并确认实时反馈。', true);
+      if (!get('speed').reportValidity()) return;
+      const needed = wireOrder.includes(selected) ? [selected] : [...wireOrder];
+      if (selected === 'hold' && !z) {
+        if (!gyroOK || performance.now() - lastYaw > 1100) return notice(errors.gyro, true);
+        needed.push('yaw');
+      }
+      for (const key of needed) {
+        if (get('loop-' + key).classList.contains('dirty')) return notice(loops[key] + '有未写入的修改。', true);
+        if (!gains.get(key)?.[0]) return notice(loops[key] + '的 Kp 必须大于 0。', true);
+      }
+      const prefix = legacy.includes(motion) ? `pid run ${selected} ${motion}` :
+        `pid mix ${selected} ${f*100} ${r*100} ${z*100}`;
+      command = `${prefix} ${get('speed').valueAsNumber}`;
+    }
+    const selectedButtons = buttons.filter(b => keys.includes(b.dataset.drive));
+    const label = selectedButtons.map(b => b.firstChild.textContent).join(' + ');
+    active = { motion, input, label, command, started: performance.now(), sent: null };
+    controls();
+    for (const button of selectedButtons) button.dataset.active = true;
+    get('motion-status').textContent = `正在发送 · ${label}`;
+    sendMotion();
+  }
+
+  function keyboardMotion() {
+    const down = new Set([...held].map(code => directions[code]));
+    const axis = (a, b) => Number(down.has(a)) - Number(down.has(b));
+    start([axis('forward','back'), axis('east','west'), axis('left','right')], 'keyboard');
+    if (!active) held.clear();
+  }
+
+  function probe() {
+    firmware = '';
+    stop(false, false, '重新检测固件');
+    clearTimeout(helpTimer);
+    status('Wi-Fi 已连接，正在查询 STM32 命令…');
+    line = '';
+    readingHelp = true;
+    helpHeader = false;
+    helpTimer = setTimeout(() => {
+      status(helpHeader ? 'STM32 已回复，当前固件未列出 drive 命令' : 'Wi-Fi 已连接，未收到 STM32 的 help 回复');
+      readingHelp = false;
+    }, 2300);
+    send('help\r\n');
+  }
+
+  const j4States = {
+    idle: '已停', run: '运行中', stop: '已停', timeout: '指令超时，已停',
+    limit: '已到 2 秒上限，已停', fault: 'PC0 电平不符，已禁止输出',
+    invalid: '指令无效，已停', reverse: '请先停稳再换向', locked: '请按空格解除锁定'
+  };
+
+  function readJ4(text) {
+    const data = /^J4 (\w+) ([01]) ([01]) ([01]) (\d+) (\d+) (-?\d+)$/.exec(text);
+    if (!data) return;
+    const [, state, dir, odr, pin, pwm, count, delta] = data;
+    const message = get('j4-state');
+    const failed = !['idle','run','stop'].includes(state);
+    if (failed && active) stop();
+    if (state !== 'stop' || !message.dataset.fault) {
+      message.dataset.fault = failed ? 'yes' : '';
+      message.textContent = `${j4States[state] || state} · 编码器 ${count} · PWM ${pwm}%`;
+    }
+    if (state === 'run' || state === 'fault' || (state === 'stop' && !message.dataset.fault)) {
+      const cells = get('j4-rows').rows[Number(dir)].cells;
+      const level = bit => bit === '1' ? '高' : '低';
+      cells[2].textContent = level(odr);
+      cells[3].textContent = level(pin);
+      if (state !== 'stop') cells[4].textContent = pwm + '%';
+      cells[5].textContent = delta;
+    }
+  }
+
+  function receive(data) {
+    const isTextFrame = typeof data === 'string';
+    const text = isTextFrame ? data : decoder.decode(data, { stream: true });
+    if (text.startsWith('{')) {
+      try {
+        const message = JSON.parse(text);
+        if (message.type === 'client_pong') { lastPong = Date.now(); return; }
+        if (message.type === 'sta_log') { log(message.msg); return; }
+      } catch { /* A partial UART line can also start with a brace. */ }
+    }
+    // The ESP-01S sends each UART line as a text frame without its CRLF.
+    const lines = (isTextFrame ? text : line + text).split(/\r\n|\n|\r/);
+    if (!isTextFrame) line = lines.pop().slice(-512);
+    for (const raw of lines) {
+      const text = raw.trim();
+      if (ready && text === 'UART DMA Command System Ready!') {
+        probe();
+        continue;
+      }
+      if (adjustable && limitTimer !== null && /^LIMIT (?:[1-9]\d?|100)$/.test(text)) {
+        clearTimeout(limitTimer);
+        limitTimer = null;
+        appliedLimit = Number(text.slice(6));
+        get('pwm-limit').value = get('duty').max = appliedLimit;
+        get('duty-value').textContent = get('duty').value + '%';
+        get('limit-status').textContent = '当前上限 ' + appliedLimit + '% · 开环与 PID 共用 · 重启恢复 25%';
+        controls();
+        continue;
+      }
+      if (adjustable && text.startsWith('ERR limit ')) {
+        clearTimeout(limitTimer);
+        limitTimer = null;
+        get('limit-status').textContent = '上限未修改。请停车后输入 1～100 的整数。';
+        controls();
+        continue;
+      }
+      const version = /^OTA INFO ([AB]) (\d+) (\d+) [\da-f]{64} (GOOD|TRIAL)$/.exec(text);
+      if (version) {
+        firmware = version[1] + ' 区 · 第 ' + version[2] + ' 代 · ' +
+          (version[4] === 'GOOD' ? '已确认' : '试运行，待确认');
+        get('ota-version').textContent = firmware;
+        if (version[4] === 'TRIAL') status('固件试运行中，请点无线升级完成确认');
+        log('主控固件 · ' + firmware);
+        continue;
+      }
+      if (readingHelp && /^ota\s*:/.test(text)) send('ota info;\r\n');
+      if (telemetry(text)) continue;
+      if (j4 && text.startsWith('J4 ')) readJ4(text);
+      if (j4 && text === 'ERR J4 stop_first') {
+        stop(true);
+        get('j4-state').textContent = '已发送停车，请松键再试。';
+      }
+      if (ready && !j4 && helpHeader && !pidReady && /^pid\s*:/.test(text)) {
+        pidReady = true;
+        canSave = /\bsave\b/.test(text);
+        readGains();
+      }
+      if (text === 'STOP timeout') {
+        log('主控已停车：运动指令未及时续期。');
+        if (active) stop(false, false, '主控续期超时');
+        continue;
+      }
+      if (text === 'OK drive' || text === 'OK keep') {
+        if (!active || pendingSince === null || (text === 'OK keep') !== (canKeep && !!active.confirmed)) continue;
+        const elapsed = Math.floor(performance.now() - pendingSince);
+        if (elapsed >= 300) { sendMotion(); continue; }
+        pendingSince = null;
+        if (!active.confirmed) {
+          active.confirmed = true;
+          get('motion-status').textContent = `STM32 已确认 · ${active.label}`;
+          log(`${text}（${elapsed} ms）`);
+        }
+        // If the 100 ms refresh time passed during the round trip, send now.
+        if (canKeep) sendMotion();
+        continue;
+      }
+      if (text) log(text);
+      if (!readingHelp) continue;
+      if (text === '=== Available Commands ===') helpHeader = true;
+      if (helpHeader && /^j4\s*:\s*J4_ONLY\b/.test(text)) {
+        clearTimeout(helpTimer);
+        readingHelp = false;
+        j4 = true;
+        get('pwm-limit').value = 15;
+        get('limit-status').textContent = 'J4 测试版固定上限 15%';
+        get('duty').max = 15;
+        get('duty-value').textContent = get('duty').value + '%';
+        get('j4-rows').innerHTML = ['W 前进','S 后退'].map((name, i) =>
+          `<tr><td>${name}</td><td>${i ? '高' : '低'}</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>`).join('');
+        get('j4-state').textContent = '等待读数';
+        get('j4-state').dataset.fault = '';
+        status('已连接 · 仅左后轮 J4', true);
+        send('enc;\r\n');
+      } else if (helpHeader && /^drive\s*:/.test(text)) {
+        omni = /\bmix\b/.test(text);
+        canKeep = /\bkeep\b/.test(text);
+        adjustable = /\blimit \[1\.\.100\]/.test(text);
+        const ports = /\[J3 J4 J2 J1\]/.test(text) ? ['J3', 'J4', 'J2', 'J1'] : null;
+        wireOrder.forEach((key, i) => {
+          get('live-' + key).cells[0].textContent = loops[key] + ' ' + (ports ? ports[i] : key.toUpperCase());
+        });
+        clearTimeout(helpTimer);
+        readingHelp = false;
+        status('STM32 已就绪，可遥控', true);
+        if (adjustable) requestLimit();
+        else get('limit-status').textContent = '当前固件固定 25%，请点「无线升级」启用调节。';
+        notice('当前可用开环遥控。无线调参需要带 pid 命令的固件。');
+      }
+    }
+  }
+
+  function openBridge() {
+    if (upgrading || !bridgeUrl) return;
+    const connection = socket = new WebSocket(bridgeUrl);
+    connection.binaryType = 'arraybuffer';
+    get('address').disabled = true;
+    get('connect').textContent = '断开';
+    status('正在连接 ESP-01S…');
+    connection.addEventListener('open', () => {
+      get('probe').disabled = false;
+      lastPong = Date.now();
+      send(ping);
+      heartbeat = setInterval(() => {
+        if (Date.now() - lastPong > 10000) { stop(false, false, '无线心跳超时'); connection.close(); return; }
+        send(ping);
+      }, 3000);
+      helpTimer = setTimeout(probe, 500);
+    });
+    connection.addEventListener('message', event => receive(event.data));
+    connection.addEventListener('error', () => {
+      log('WebSocket 连接失败，请检查 Wi-Fi 和地址。');
+    });
+    connection.addEventListener('close', () => {
+      clearInterval(heartbeat);
+      clearTimeout(helpTimer);
+      readingHelp = false;
+      stop(false, false, '连接断开');
+      socket = null;
+      firmware = '';
+      get('probe').disabled = true;
+      if (upgrading) return;
+      if (bridgeUrl) {
+        get('connect').textContent = '取消重连';
+        status('连接中断，2 秒后重试');
+        reconnectTimer = setTimeout(openBridge, 2000);
+      } else {
+        showDisconnected();
+      }
+    });
+  }
+
+  function showDisconnected() {
+    get('address').disabled = false;
+    get('connect').textContent = '连接';
+    status('连接已断开');
+  }
+
+  get('bridge').addEventListener('submit', event => {
+    event.preventDefault();
+    if (upgrading) return;
+    if (bridgeUrl) {
+      bridgeUrl = null;
+      clearTimeout(reconnectTimer);
+      stop(false, false, '主动断开');
+      if (socket) socket.close();
+      else showDisconnected();
+      return;
+    }
+    if (socket) return;
+    try {
+      const ip = selectedIP();
+      get('address').value = ip;
+      localStorage.setItem('robomini-ip', ip);
+      bridgeUrl = 'ws://' + location.host + '/bridge?esp=' + encodeURIComponent('ws://' + ip + ':81/');
+    } catch {
+      status('请输入局域网 IP，例如 172.20.10.4');
+      return;
+    }
+    get('log').textContent = '';
+    openBridge();
+  });
+
+  function selectedIP() {
+    const raw = get('address').value.trim();
+    const url = new URL(raw.includes('://') ? raw : 'ws://' + raw);
+    if (!['ws:', 'http:'].includes(url.protocol) || (url.port && url.port !== '81') ||
+        url.username || url.password || url.pathname !== '/' || url.search || url.hash ||
+        !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)\d+(\.\d+){1,2}$/.test(url.hostname)) {
+      throw new Error();
+    }
+    return url.hostname;
+  }
+
+  const phases = {
+    prepare: '暂停遥控', build: '编译全向麦轮正式版', connect: '读取主控信息',
+    upload: '无线传输', verify: '写入备用区并验证重启', done: '升级完成', error: '升级未完成'
+  };
+
+  function prepareUpdate() {
+    stop(false, false, '打开无线升级');
+    try { otaIP = selectedIP(); }
+    catch { status('请先填写 ESP 的局域网 IP'); get('address').focus(); return; }
+    get('ota-ip').textContent = otaIP;
+    get('ota-version').textContent = firmware || '升级前将读取主控版本';
+    const dirty = get('loops').querySelector('.dirty') || get('storage').dataset.state === 'dirty';
+    get('ota-warning').hidden = !dirty && !pending;
+    get('ota-warning').textContent = pending ? '正在读写 PID，请稍后重新打开。' :
+      '有未保存的 PID 修改，升级后将丢失。可先取消并保存。';
+    get('ota-prepare').hidden = get('ota-start').hidden = false;
+    get('ota-progress').hidden = get('ota-result').hidden = true;
+    get('ota-close').textContent = '取消';
+    get('motors-off').checked = false;
+    get('motors-off').disabled = !!pending;
+    get('ota-start').disabled = true;
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function pauseRemote(ip) {
+    stop(false, false, '无线升级');
+    upgrading = true;
+    clearTimeout(reconnectTimer);
+    clearTimeout(helpTimer);
+    clearInterval(heartbeat);
+    bridgeUrl = null;
+    readingHelp = false;
+    if (socket) socket.close();
+    get('connect').disabled = get('probe').disabled = get('address').disabled = true;
+    get('connect').textContent = '已暂停';
+    get('address').value = get('ota-ip').textContent = ip;
+    status('升级期间暂停遥控');
+    get('ota-prepare').hidden = get('ota-start').hidden = get('ota-close').hidden = true;
+    get('ota-progress').hidden = false;
+    get('ota-result').hidden = true;
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function displayJob(job) {
+    get('ota-stage').textContent = phases[job.phase];
+    get('ota-percent').textContent = job.percent + '%';
+    get('ota-bar').value = job.percent;
+    get('ota-detail').textContent = job.running ?
+      (job.sent ? job.sent + ' / ' + job.size + ' 字节 · ' : '') + '请保持主控供电' : '';
+    if (job.running) return;
+    upgrading = false;
+    const success = job.phase === 'done';
+    const result = get('ota-result');
+    result.dataset.phase = job.phase;
+    result.textContent = success ? job.slot + ' 区 · 第 ' + job.generation + ' 代 · 重启校验通过' : job.message;
+    result.hidden = false;
+    log(result.textContent);
+    get('ota-version').textContent = success ? 'STM32 · ' + job.size + ' 字节' : 'STM32';
+    get('ota-close').hidden = false;
+    get('ota-close').textContent = success ? '返回遥控' : '关闭';
+    get('ota-close').focus();
+    get('connect').disabled = false;
+    showDisconnected();
+    if (success) get('bridge').requestSubmit();
+  }
+
+  async function pollJob(initial = false) {
+    try {
+      const response = await fetch('/ota', {cache: 'no-store', signal: AbortSignal.timeout(4000)});
+      if (!response.ok) throw new Error();
+      const job = await response.json();
+      if (initial && !job.running) return;
+      if (initial) pauseRemote(job.ip);
+      if (job.phase === 'idle') {
+        displayJob({phase:'error', percent:0, message:'升级服务已重启，请重新连接并检测固件。'});
+        return;
+      }
+      displayJob(job);
+      if (!job.running) return;
+    } catch {
+      if (!upgrading) return;
+      get('ota-stage').textContent = '正在恢复进度连接，请勿断电';
+    }
+    setTimeout(() => pollJob(), 500);
+  }
+
+  get('upgrade').onclick = prepareUpdate;
+  get('motors-off').onchange = () => { get('ota-start').disabled = !get('motors-off').checked; };
+  get('ota-close').onclick = () => dialog.close();
+  dialog.oncancel = event => { if (upgrading) event.preventDefault(); };
+  get('ota-start').onclick = async () => {
+    if (upgrading || !get('motors-off').checked || active || pending) return;
+    pauseRemote(otaIP);
+    displayJob({phase:'prepare', percent:0, running:true});
+    try {
+      const response = await fetch('/ota', {method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ip:otaIP, motorsOff:true}), signal:AbortSignal.timeout(5000)});
+      if (!response.ok) {
+        displayJob({phase:'error', percent:0, message: response.status === 409 ?
+          '已有升级任务正在执行，请刷新查看进度。' : '请求未通过，请检查本机服务及 ESP 地址。'});
+        return;
+      }
+    } catch {
+      get('ota-stage').textContent = '正在核实升级状态，请勿断电';
+    }
+    pollJob();
+  };
+  pollJob(true);
+
+  get('probe').onclick = probe;
+  get('duty').oninput = event => { get('duty-value').textContent = `${event.target.value}%`; };
+  get('clear').onclick = () => { get('log').textContent = ''; };
+  get('encoders').onclick = () => { if (ready) send('enc;\r\n'); };
+  get('stop').onclick = () => stop(true, false, '停车按钮');
+
+  for (const button of buttons) {
+    button.addEventListener('pointerdown', event => {
+      if (!ready || event.button !== 0 || !event.isPrimary) return;
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      start(vectors[button.dataset.drive], event.pointerId);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      button.addEventListener(type, event => {
+        if (active?.input === event.pointerId) stop(false, false, type === 'pointerup' ? '松开按钮' : '按压中断');
+      });
+    }
+  }
+  window.addEventListener('keydown', event => {
+    if (dialog.open || upgrading) return;
+    if (!ready || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.code === 'Space' || event.code === 'Escape') {
+      event.preventDefault();
+      if (!event.repeat) stop(true, false, '停车快捷键');
+    } else if (directions[event.code] && !event.target.matches('input,select,textarea')) {
+      event.preventDefault();
+      if (event.repeat || pending || (active && active.input !== 'keyboard')) return;
+      if (buttons.find(b => b.dataset.drive === directions[event.code]).disabled) return;
+      held.add(event.code);
+      keyboardMotion();
+    }
+  });
+  window.addEventListener('keyup', event => {
+    if (held.delete(event.code) && active?.input === 'keyboard') keyboardMotion();
+  });
+  window.addEventListener('blur', () => stop(false, false, '窗口失焦'));
+  window.addEventListener('pagehide', () => stop(false, false, '页面关闭'));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(false, false, '页面隐藏'); });
+  setInterval(sendMotion, 20);
+</script>
+</body>
+</html>

@@ -57,8 +57,13 @@ MEMORY
 {
 RAM (xrw)      : ORIGIN = 0x20000000, LENGTH = 128K
 CCMRAM (xrw)      : ORIGIN = 0x10000000, LENGTH = 64K
-FLASH (rx)      : ORIGIN = 0x8000000, LENGTH = 512K
+FLASH (rx)      : ORIGIN = 0x08000000 + (DEFINED(__ota_offset) ? __ota_offset : 0), LENGTH = DEFINED(__ota_offset) ? 80K : 256K
+/* STM32F407VE sectors 6 and 7. No loadable sections in either PID bank. */
+PID_A (r)       : ORIGIN = 0x08040000, LENGTH = 128K
+PID_B (r)       : ORIGIN = 0x08060000, LENGTH = 128K
 }
+__pid_a = ORIGIN(PID_A);
+__pid_b = ORIGIN(PID_B);
 
 /* Highest address of the user mode stack */
 _estack = ORIGIN(RAM) + LENGTH(RAM);    /* end of RAM */
