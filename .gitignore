@@ -1,0 +1,28 @@
+# Local builds and generated firmware
+/build/
+/out/
+/cmake-build-*/
+CMakeUserPresets.json
+*.bin
+*.hex
+*.elf
+*.map
+*.o
+*.obj
+*.dll
+*.exe
+*.log
+
+# Per-device OTA secrets and local diagnostics
+*.key
+*.pem
+.env
+/docs/handoff-*.md
+
+# Python and editor state
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.vscode/
+.idea/

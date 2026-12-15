@@ -56,6 +56,12 @@ void MX_USART2_UART_Init(void)
     Error_Handler();
   }
   /* USER CODE BEGIN USART2_Init 2 */
+  /* The command task consumes USART2 RX continuously, including DMA wrap. */
+  hdma_usart2_rx.Init.Mode = DMA_CIRCULAR;
+  if (HAL_DMA_Init(&hdma_usart2_rx) != HAL_OK)
+  {
+    Error_Handler();
+  }
 
   /* USER CODE END USART2_Init 2 */
 

@@ -1,5 +1,9 @@
 #include "cmd.h"
 #include "CY-Z.h"
+#include "chassis.h"
+#ifdef ROBOMINI_OTA
+#include "ota.h"
+#endif
 #include <ctype.h>
 
 /* External UART handle - defined in main.c */
@@ -24,6 +28,9 @@ void System_Init(void)
 
 	// Register custom commands
 	UART_DMA_RegisterCommand("gyro", UART_DMA_GyroCommand, "Send gyro zero-angle command (keep stationary)");
+#ifdef ROBOMINI_OTA
+	UART_DMA_RegisterCommand("ota", Ota_Command, "Wireless firmware update: ota info");
+#endif
 	UART_DMA_QueueString("UART DMA Command System Ready!\r\n");
 	UART_DMA_QueueString("Type 'help' for available commands.\r\n");
 }
@@ -37,6 +44,11 @@ static void UART_DMA_GyroCommand(int argc, char *argv[])
 		return;
 	}
 
+	if (Chassis_IsMoving())
+	{
+		UART_DMA_QueueString("Error: stop before gyro reset\r\n");
+		return;
+	}
 	if (CYZ_ZeroAngle() != HAL_OK)
 	{
 		UART_DMA_QueueString("Error: Failed to send gyro zero-angle command\r\n");
@@ -94,7 +106,7 @@ void UART_DMA_Init(UART_HandleTypeDef *huart)
 	/* Reset indices */
 	huart_dma.rx_index = 0;
 	huart_dma.cmd_index = 0;
-	huart_dma.cmd_ready = 0;
+	huart_dma.discard_line = 0;
 	huart_dma.tx_busy = 0;
 	huart_dma.cmd_count = 0;
 
@@ -146,41 +158,34 @@ void UART_DMA_ProcessData(void)
 		uint8_t received_char = huart_dma.rx_buffer[(huart_dma.rx_index + i) % UART_RX_BUFFER_SIZE];
 
 		/* Check for command termination */
-		if (received_char == UART_CMD_TERMINATOR_CR || received_char == UART_CMD_TERMINATOR_LF)
+		if (received_char == UART_CMD_TERMINATOR_CR || received_char == UART_CMD_TERMINATOR_LF ||
+			received_char == UART_CMD_TERMINATOR_TEXT)
 		{
-			if (huart_dma.cmd_index > 0)
+			if (!huart_dma.discard_line && huart_dma.cmd_index > 0)
 			{
 				huart_dma.cmd_buffer[huart_dma.cmd_index] = UART_CMD_TERMINATOR_NULL;
-				huart_dma.cmd_ready = 1;
-				huart_dma.cmd_index = 0;
+				UART_DMA_ParseCommand((char *)huart_dma.cmd_buffer);
 			}
+			huart_dma.cmd_index = 0;
+			huart_dma.discard_line = 0;
 		}
-		else
+		else if (!huart_dma.discard_line)
 		{
-			/* Add character to command buffer if there's space */
-			if (huart_dma.cmd_index < (UART_CMD_BUFFER_SIZE - 1))
+			if (received_char != UART_CMD_TERMINATOR_NULL &&
+				huart_dma.cmd_index < (UART_CMD_BUFFER_SIZE - 1))
 			{
 				huart_dma.cmd_buffer[huart_dma.cmd_index++] = received_char;
 			}
 			else
 			{
-				/* Buffer overflow - reset command buffer */
-				huart_dma.cmd_index = 0;
-				UART_DMA_QueueString("Error: Command buffer overflow\r\n");
+				huart_dma.discard_line = 1;
+				UART_DMA_QueueString("Error: Invalid or overlong command line\r\n");
 			}
 		}
 	}
 
 	/* Update rx index */
 	huart_dma.rx_index = current_index;
-
-	/* Process command if ready */
-	if (huart_dma.cmd_ready)
-	{
-		UART_DMA_ParseCommand((char *)huart_dma.cmd_buffer);
-		huart_dma.cmd_ready = 0;
-		memset(huart_dma.cmd_buffer, 0, UART_CMD_BUFFER_SIZE);
-	}
 }
 
 /**
@@ -190,7 +195,6 @@ static void UART_DMA_ParseCommand(char *cmd_str)
 {
 	char *argv[UART_MAX_PARAMS];
 	int argc = 0;
-	char cmd_copy[UART_CMD_BUFFER_SIZE];
 	uint8_t cmd_found = 0;
 
 	/* Skip leading spaces */
@@ -205,11 +209,11 @@ static void UART_DMA_ParseCommand(char *cmd_str)
 		return;
 	}
 
-	/* Make a copy for tokenization */
-	strcpy(cmd_copy, cmd_str);
-
-	/* Split command into tokens */
-	UART_DMA_SplitString(cmd_copy, " \t", argv, UART_MAX_PARAMS);
+#ifdef ROBOMINI_OTA
+	if (huart_dma.cmd_index >= 64 && strncmp(cmd_str, "ota ", 4)) return;
+#endif
+	/* The line buffer is consumed synchronously before reuse. */
+	UART_DMA_SplitString(cmd_str, " \t", argv, UART_MAX_PARAMS);
 
 	/* Count arguments */
 	for (argc = 0; argc < UART_MAX_PARAMS && argv[argc] != NULL; argc++)
@@ -220,6 +224,15 @@ static void UART_DMA_ParseCommand(char *cmd_str)
 		return;
 	}
 
+#ifdef ROBOMINI_OTA
+	if (Ota_Locked() && strcmp(argv[0], "ota") && strcmp(argv[0], "help") &&
+	    strcmp(argv[0], "enc") &&
+	    !(argc == 2 && !strcmp(argv[0], "drive") && !strcmp(argv[1], "stop")))
+	{
+		UART_DMA_QueueString("Error: OTA locked\r\n");
+		return;
+	}
+#endif
 	/* Search for command */
 	for (uint8_t i = 0; i < huart_dma.cmd_count; i++)
 	{
@@ -357,8 +370,7 @@ uint8_t UART_DMA_QueueData(uint8_t *data, uint16_t length)
 {
 	uint32_t primask;
 
-	/* UartCMDTask/GyroTask 都会调用，且 TxCplt 中断会改 head/count，
-	 * 队列索引必须临界区保护。 */
+	/* TxCplt 中断也会更新 head/count，队列索引需要临界区保护。 */
 	primask = __get_PRIMASK();
 	__disable_irq();
 
@@ -464,89 +476,4 @@ void UART_DMA_TxCpltCallback(UART_HandleTypeDef *huart)
 		/* 处理队列中的下一个数据包 */
 		UART_DMA_ProcessTxQueue();
 	}
-}
-
-/**
- * @brief  Lightweight float-to-string conversion
- * @note   Uses only stack memory — NO malloc, NO printf_float required.
- *         Works with newlib-nano out of the box.
- * @param  value: float value to convert
- * @param  buf: caller-provided output buffer
- * @param  bufsize: buffer size (>= decimals + 4 recommended)
- * @param  decimals: number of decimal places (0 = integer only)
- * @return pointer to buf
- */
-char *ftoa(float value, char *buf, int bufsize, int decimals)
-{
-	if (bufsize < 4)
-	{
-		return buf;
-	}
-
-	int idx = 0;
-
-	/* Handle negative numbers */
-	if (value < 0.0f && idx < bufsize - 1)
-	{
-		buf[idx++] = '-';
-		value = -value;
-	}
-
-	/* Pre-round the whole value before splitting (avoids carry propagation) */
-	float rounding = 0.5f;
-	for (int i = 0; i < decimals; i++)
-	{
-		rounding *= 0.1f;
-	}
-	value += rounding;
-
-	/* Clamp to avoid overflow */
-	if (value > 2147483647.0f)
-	{
-		value = 2147483647.0f;
-	}
-
-	/* Integer part */
-	int int_part = (int)value;
-	float frac = value - (float)int_part;
-
-	/* Convert integer to digits (reverse order in temp buffer) */
-	char tmp[12];
-	int tmp_idx = 0;
-
-	if (int_part == 0)
-	{
-		tmp[tmp_idx++] = '0';
-	}
-	else
-	{
-		while (int_part > 0 && tmp_idx < (int)sizeof(tmp))
-		{
-			tmp[tmp_idx++] = '0' + (int_part % 10);
-			int_part /= 10;
-		}
-	}
-
-	/* Write integer digits in correct order */
-	while (tmp_idx > 0 && idx < bufsize - 1)
-	{
-		buf[idx++] = tmp[--tmp_idx];
-	}
-
-	/* Fractional part */
-	if (decimals > 0 && idx < bufsize - 1)
-	{
-		buf[idx++] = '.';
-
-		for (int i = 0; i < decimals && idx < bufsize - 1; i++)
-		{
-			frac *= 10.0f;
-			int digit = (int)frac;
-			buf[idx++] = '0' + (digit % 10);
-			frac -= (float)digit;
-		}
-	}
-
-	buf[idx] = '\0';
-	return buf;
 }

@@ -30,6 +30,7 @@
 /* USER CODE BEGIN Includes */
 #include "CY-Z.h"
 #include "cmd.h"
+#include "chassis.h"
 
 /* USER CODE END Includes */
 
@@ -103,7 +104,12 @@ int main(void)
 	MX_USART2_UART_Init();
 	MX_USB_OTG_FS_PCD_Init();
 	/* USER CODE BEGIN 2 */
+	Chassis_Init();
+#ifdef ROBOMINI_J4_LOOP
+	Chassis_RunJ4Loop();
+#endif
 	System_Init();
+	Chassis_RegisterCommands();
 	if (CYZ_Init(CYZ_INTERFACE_UART) != HAL_OK)
 	{
 		Error_Handler();
